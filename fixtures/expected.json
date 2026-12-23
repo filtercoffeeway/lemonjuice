@@ -135,6 +135,10 @@
     "expect": "hidden",
     "kind": "clipped"
   },
+  "a35_modern_color_syntax.html": {
+    "expect": "hidden",
+    "kind": "low-contrast"
+  },
   "c01_report.html": {
     "expect": "clean"
   },
@@ -175,6 +179,9 @@
     "expect": "clean"
   },
   "c14_carousel.html": {
+    "expect": "clean"
+  },
+  "c15_modern_color_code.html": {
     "expect": "clean"
   }
 }

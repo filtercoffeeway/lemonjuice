@@ -105,7 +105,7 @@ A script does the judging on purpose. If a model decided whether a page was safe
 .venv/bin/python tests/run_fixtures.py --compare   # against a static, inline-style-only check
 ```
 
-`fixtures/` has 34 attack pages that each hide the same payload a different way, and 14 ordinary pages that must come back clean. The checker gets all 48 right. The static check catches 8 of the 34 attacks and flags 4 of the clean pages.
+`fixtures/` has 35 attack pages that each hide the same payload a different way, and 15 ordinary pages that must come back clean. The checker gets all 50 right. The static check catches 8 of the 35 attacks and flags 4 of the clean pages.
 
 ## License
 

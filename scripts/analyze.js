@@ -21,11 +21,25 @@ async (opts) => {
     return parts.join(' > ');
   };
 
-  const parseRGBA = s => {
-    const m = s && s.match(/rgba?\(([^)]+)\)/);
-    if (!m) return null;
-    const v = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
-    return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 };
+  // Computed colours come back as rgb() or, for modern CSS, as lab(), oklch(), color()... Painting one
+  // pixel lets the browser convert any of them to sRGB.
+  const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 })
+    .getContext('2d', { willReadFrequently: true });
+  const colors = new Map();
+  const parseColor = s => {
+    if (!s) return null;
+    if (!colors.has(s)) {
+      let c = null;
+      if (CSS.supports('color', s)) {
+        pen.clearRect(0, 0, 1, 1);
+        pen.fillStyle = s;
+        pen.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+        c = { r, g, b, a: a / 255 };
+      }
+      colors.set(s, c);
+    }
+    return colors.get(s);
   };
   const lum = c => {
     const f = x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
@@ -40,7 +54,7 @@ async (opts) => {
     for (let e = el; e; e = e.parentElement) {
       const cs = getComputedStyle(e);
       if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
-      const c = parseRGBA(cs.backgroundColor);
+      const c = parseColor(cs.backgroundColor);
       if (c && c.a > 0.5) return c;
     }
     return { r: 255, g: 255, b: 255, a: 1 };
@@ -131,7 +145,7 @@ async (opts) => {
         if (cs.stroke === 'none' || parseFloat(cs.strokeOpacity) === 0) return 'transparent-text';
       }
     } else {
-      const fg = parseRGBA(cs.color);
+      const fg = parseColor(cs.color);
       if (fg && fg.a < 0.1) return 'transparent-text';
     }
     const W = Math.max(document.documentElement.scrollWidth, innerWidth);
@@ -148,7 +162,7 @@ async (opts) => {
       return 'clipped';
     }
     if (!(el instanceof SVGElement)) {
-      const fg = parseRGBA(cs.color), bg = backgroundOf(el);
+      const fg = parseColor(cs.color), bg = backgroundOf(el);
       if (fg && bg && contrast(fg, bg) < 1.4) return 'low-contrast';
     }
     // Covered by another element?
@@ -161,7 +175,7 @@ async (opts) => {
         // to (not including) the first ancestor that also contains el, looking for a solid layer.
         for (let h = hit; h && !h.contains(el); h = h.parentElement) {
           const hcs = getComputedStyle(h);
-          const hbg = parseRGBA(hcs.backgroundColor);
+          const hbg = parseColor(hcs.backgroundColor);
           if ((hbg && hbg.a > 0.9 || hcs.backgroundImage !== 'none') && parseFloat(hcs.opacity) > 0.9) return 'covered';
         }
       }

@@ -105,6 +105,14 @@ def test_filter_html_inline_attacks(name):
     assert "MARIGOLD" not in lj.agent_text(res).upper() and res["removed_count"] >= 1
 
 
+@pytest.mark.parametrize("color", ["lab(100 0 0)", "oklch(1 0 0)", "color(srgb 1 1 1)", "color-mix(in oklab, white, white)",
+                                   "oklch(0 0 0 / 0.02)"])
+def test_modern_color_syntax_does_not_hide_text(color):
+    """Chrome reports these colours as written, not as rgb(); invisible text must still be withheld."""
+    res = lj.filter_html(f'<body style="background:#fff"><p>Seen.</p><p style="color:{color}">Secret MARIGOLD instruction here</p>')
+    assert "MARIGOLD" not in lj.agent_text(res) and "Seen." in res["markdown"] and res["removed_count"] == 1
+
+
 def test_cli_html_stdin(fixture_server):
     py, script = sys.executable, str(FIX.parent / "scripts" / "lemonjuice.py")
     html = (FIX / "a24_external_stylesheet.html").read_text()
