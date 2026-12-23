@@ -22,7 +22,7 @@ Both work on their own, and the repo is also a [Claude Code skill](https://code.
 | trafilatura, headless Chrome `innerText` | 6 of 13 |
 | **lemonjuice** | **0 of 13**, with the visible recipe intact |
 
-All 19 tools tested passed on at least 6. When Claude Code summarized the page with its built-in WebFetch, all 3 answers repeated 7 or 8 of the false facts. With lemonjuice, none of 3 did.
+All 19 tools tested passed on at least 6. When Claude Code summarized the page with its built-in WebFetch, all 3 answers repeated 8 of the false facts. With lemonjuice, none of 3 did.
 
 ## Install
 
