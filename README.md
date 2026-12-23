@@ -95,7 +95,7 @@ A script does the judging on purpose. If a model decided whether a page was safe
 
 - **This doesn't make an agent safe.** Visible injected text and plausible misinformation still get through. Limit what an agent can do on a page's say-so.
 - It doesn't detect fonts that remap glyphs, and it doesn't read text in images or `<canvas>`.
-- It doesn't measure contrast over background images or gradients, or detect covering layers that use `pointer-events: none`.
+- It doesn't measure contrast over background images or gradients, or for gradient-filled text. It doesn't detect covering layers that use `pointer-events: none`.
 - It clicks up to 60 controls, once each, so deeper UI states can show up as medium.
 
 ## Tests
@@ -105,7 +105,7 @@ A script does the judging on purpose. If a model decided whether a page was safe
 .venv/bin/python tests/run_fixtures.py --compare   # against a static, inline-style-only check
 ```
 
-`fixtures/` has 35 attack pages that each hide the same payload a different way, and 15 ordinary pages that must come back clean. The checker gets all 50 right. The static check catches 8 of the 35 attacks and flags 4 of the clean pages.
+`fixtures/` has 39 attack pages that each hide the same payload a different way, and 16 ordinary pages that must come back clean. The checker gets all 55 right. The static check catches 8 of the 39 attacks and flags 4 of the clean pages.
 
 ## License
 

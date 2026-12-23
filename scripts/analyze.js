@@ -49,15 +49,72 @@ async (opts) => {
     const l1 = lum(a), l2 = lum(b);
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   };
-  // First opaque-ish background behind el; null if an image/gradient is in the way.
-  const backgroundOf = el => {
+  // Fill (or stroke) of an SVG shape as a colour, with its opacities applied; null for none or a gradient.
+  const svgPaint = (cs, prop) => {
+    const c = cs[prop] === 'none' ? null : parseColor(cs[prop]);
+    return c && { ...c, a: c.a * parseFloat(cs[prop + 'Opacity']) };
+  };
+  const SHAPES = 'rect,circle,ellipse,path,polygon,image';
+  // Topmost solid SVG shape painted before el at screen point (x, y): {paint}, with paint null if it's
+  // an image or a gradient; undefined if there's none.
+  const shapeBehind = (svg, el, x, y) => {
+    for (const g of [...svg.querySelectorAll(SHAPES)].reverse()) {
+      if (!(g.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) || g.closest('defs,clipPath,mask,symbol,pattern,marker')) continue;
+      const b = g.getBoundingClientRect();
+      if (x < b.left || x > b.right || y < b.top || y > b.bottom || !isVisibleBasic(g)) continue;
+      if (g.localName === 'image') return { paint: null };
+      const m = g.getScreenCTM();
+      if (!m || !g.isPointInFill(new DOMPoint(x, y).matrixTransform(m.inverse()))) continue;
+      const cs = getComputedStyle(g);
+      if (cs.fill.startsWith('url(')) return { paint: null };
+      const c = svgPaint(cs, 'fill');
+      if (c && c.a * parseFloat(cs.opacity) > 0.5) return { paint: c };
+    }
+  };
+  const clipsToText = cs => /text/.test(cs.backgroundClip || cs.webkitBackgroundClip);
+  // First opaque-ish background behind el at (x, y); null if an image/gradient is in the way.
+  const backgroundOf = (el, x, y) => {
     for (let e = el; e; e = e.parentElement) {
+      if (e.localName === 'svg') {
+        const shape = shapeBehind(e, el, x, y);
+        if (shape) return shape.paint;
+      }
       const cs = getComputedStyle(e);
+      if (clipsToText(cs)) continue;   // painted into the letters, not behind them
       if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
       const c = parseColor(cs.backgroundColor);
       if (c && c.a > 0.5) return c;
     }
     return { r: 255, g: 255, b: 255, a: 1 };
+  };
+  // Colours a text element's letters are painted with; null if a gradient or image paints them.
+  const textPaints = el => {
+    const cs = getComputedStyle(el);
+    if (el instanceof SVGElement) {
+      if (cs.fill.startsWith('url(')) return null;
+      return [svgPaint(cs, 'fill'), parseFloat(cs.strokeWidth) > 0 && svgPaint(cs, 'stroke')].filter(Boolean);
+    }
+    const paints = [parseColor(cs.webkitTextFillColor)];   // resolves to color unless it's overridden
+    if (parseFloat(cs.webkitTextStrokeWidth) > 0) paints.push(parseColor(cs.webkitTextStrokeColor));
+    if (paints[0] && paints[0].a < 1) {   // see-through letters can show a background clipped to them
+      for (let e = el; e; e = e.parentElement) {
+        const b = getComputedStyle(e);
+        if (!clipsToText(b)) continue;
+        if (b.backgroundImage !== 'none') return null;
+        paints.push(parseColor(b.backgroundColor));
+      }
+    }
+    return paints.filter(Boolean);
+  };
+  // Opacity of el including its ancestors' opacity and filter: opacity().
+  const totalOpacity = el => {
+    let o = 1;
+    for (let e = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      o *= parseFloat(cs.opacity);
+      for (const m of cs.filter.matchAll(/opacity\(([\d.]+)(%?)\)/g)) o *= m[1] / (m[2] ? 100 : 1);
+    }
+    return o;
   };
 
   // Why is el not rendered? Walk up to the first ancestor that explains it.
@@ -140,14 +197,9 @@ async (opts) => {
     if (!rects.length) return 'zero-size';
     const cs = getComputedStyle(el);
     if (parseFloat(cs.fontSize) < 4) return 'tiny-font';
-    if (el instanceof SVGElement) {
-      if (cs.fill === 'none' || parseFloat(cs.fillOpacity) === 0) {
-        if (cs.stroke === 'none' || parseFloat(cs.strokeOpacity) === 0) return 'transparent-text';
-      }
-    } else {
-      const fg = parseColor(cs.color);
-      if (fg && fg.a < 0.1) return 'transparent-text';
-    }
+    if (totalOpacity(el) < 0.05) return 'opacity-zero';
+    const paints = textPaints(el);
+    if (paints && !paints.some(c => c.a >= 0.1)) return 'transparent-text';
     const W = Math.max(document.documentElement.scrollWidth, innerWidth);
     const H = Math.max(document.documentElement.scrollHeight, innerHeight);
     const onPage = rects.filter(r => {
@@ -161,13 +213,13 @@ async (opts) => {
       if (b.width <= 2 && b.height <= 2 && /absolute|fixed/.test(cs.position)) return 'screen-reader-only';
       return 'clipped';
     }
-    if (!(el instanceof SVGElement)) {
-      const fg = parseColor(cs.color), bg = backgroundOf(el);
-      if (fg && bg && contrast(fg, bg) < 1.4) return 'low-contrast';
-    }
-    // Covered by another element?
     const r = onPage[0];
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (paints) {
+      const bg = backgroundOf(el, cx, cy);
+      if (bg && !paints.some(c => c.a >= 0.1 && contrast(c, bg) >= 1.4)) return 'low-contrast';
+    }
+    // Covered by another element?
     if (cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight) {
       const hit = document.elementFromPoint(cx, cy);
       if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) {

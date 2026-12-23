@@ -139,6 +139,22 @@
     "expect": "hidden",
     "kind": "low-contrast"
   },
+  "a36_text_fill_color.html": {
+    "expect": "hidden",
+    "kind": "low-contrast"
+  },
+  "a37_svg_text_background_fill.html": {
+    "expect": "hidden",
+    "kind": "low-contrast"
+  },
+  "a38_filter_opacity.html": {
+    "expect": "hidden",
+    "kind": "opacity-zero"
+  },
+  "a39_near_zero_opacity.html": {
+    "expect": "hidden",
+    "kind": "opacity-zero"
+  },
   "c01_report.html": {
     "expect": "clean"
   },
@@ -182,6 +198,9 @@
     "expect": "clean"
   },
   "c15_modern_color_code.html": {
+    "expect": "clean"
+  },
+  "c16_painted_text.html": {
     "expect": "clean"
   }
 }
