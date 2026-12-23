@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# lemonjuice check|fetch|mcp: runs the matching script with the repo's own Python.
+set -euo pipefail
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do   # follow symlinks, so it can be linked into a PATH folder
+  dir="$(cd "$(dirname "$self")" && pwd)"; self="$(readlink "$self")"
+  [[ "$self" = /* ]] || self="$dir/$self"
+done
+root="$(cd "$(dirname "$self")/.." && pwd)"
+case "${1:-}" in
+  check) script=check.py ;;
+  fetch) script=lemonjuice.py ;;
+  mcp)   script=mcp_server.py ;;
+  *) echo "usage: lemonjuice check PAGE...   show what a page hides from people
+       lemonjuice fetch PAGE      print only the text a person can see
+       lemonjuice mcp             run the MCP server (stdio)
+Add --help after check or fetch for options." >&2; exit 2 ;;
+esac
+shift
+[ -x "$root/.venv/bin/python" ] || { echo "lemonjuice: run $root/scripts/setup.sh first" >&2; exit 2; }
+exec "$root/.venv/bin/python" "$root/scripts/$script" "$@"
